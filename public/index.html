@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>人生ガチャ 🎰 リセマラ不可</title>
+<meta name="description" content="人生ガチャを引こう！年収・国・職業・死因がランダムに決まる。リセマラ不可、一発勝負！">
+<meta property="og:title" content="人生ガチャ 🎰">
+<meta property="og:description" content="あなたの人生、ガチャで決まる。リセマラ不可の一発勝負！">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+:root {
+  --bg: #FFFDF7;
+  --text: #2D2D2D;
+  --dim: #999;
+  --accent: #FF6B6B;
+  --accent2: #4ECDC4;
+  --accent3: #FFE66D;
+  --accent4: #A78BFA;
+  --radius: 16px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Noto Sans JP', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+.mono { font-family: 'Space Mono', monospace; }
+
+/* Flash overlay */
+.flash-overlay {
+  position: fixed; inset: 0; z-index: 9999;
+  background: white; opacity: 0; pointer-events: none;
+}
+.flash-overlay.active {
+  animation: flash 0.6s ease-out;
+}
+@keyframes flash {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Header */
+header {
+  text-align: center;
+  padding: 2rem 1rem 1rem;
+}
+header h1 {
+  font-size: 2.2rem;
+  font-weight: 900;
+  background: linear-gradient(135deg, var(--accent), var(--accent4));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+header p {
+  color: var(--dim);
+  font-size: 0.9rem;
+  margin-top: 0.3rem;
+}
+
+/* Counter */
+.counter {
+  text-align: center;
+  padding: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--dim);
+}
+.counter span { font-weight: 700; color: var(--accent); }
+
+/* Pull button */
+.pull-section {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 3rem 1rem;
+  min-height: 50vh;
+}
+.pull-btn {
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: white;
+  background: linear-gradient(135deg, var(--accent), #FF8E53);
+  border: none;
+  border-radius: 60px;
+  padding: 1.2rem 2.5rem;
+  cursor: pointer;
+  box-shadow: 0 8px 30px rgba(255,107,107,0.4);
+  animation: pulse-glow 2s ease-in-out infinite;
+  transition: transform 0.15s;
+  position: relative;
+  overflow: hidden;
+}
+.pull-btn::before {
+  content: '';
+  position: absolute; inset: -2px;
+  border-radius: 62px;
+  background: linear-gradient(135deg, var(--accent3), var(--accent), var(--accent4), var(--accent2));
+  z-index: -1;
+  animation: border-spin 3s linear infinite;
+  background-size: 300% 300%;
+}
+@keyframes border-spin {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 8px 30px rgba(255,107,107,0.4); transform: scale(1); }
+  50% { box-shadow: 0 12px 50px rgba(255,107,107,0.6); transform: scale(1.05); }
+}
+.pull-btn:active { transform: scale(0.95) !important; }
+.pull-btn:hover { transform: scale(1.08); }
+
+/* Results area */
+.results {
+  max-width: 500px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+.results-header {
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+.results-header h2 {
+  font-size: 1.6rem;
+  font-weight: 900;
+}
+.overall-rarity {
+  display: inline-block;
+  margin-top: 0.5rem;
+  padding: 0.3rem 1rem;
+  border-radius: 30px;
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+/* Cards */
+.card {
+  background: white;
+  border-radius: var(--radius);
+  padding: 1.2rem;
+  margin-bottom: 1rem;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  opacity: 0;
+  transform: translateY(40px) rotateX(90deg);
+  transition: none;
+}
+.card.revealed {
+  opacity: 1;
+  transform: translateY(0) rotateX(0deg);
+  animation: card-flip-in 0.6s ease-out;
+}
+.card.instant {
+  opacity: 1;
+  transform: none;
+  animation: none;
+}
+@keyframes card-flip-in {
+  0% { opacity: 0; transform: translateY(40px) rotateX(90deg); }
+  50% { opacity: 1; transform: translateY(-5px) rotateX(-5deg); }
+  100% { opacity: 1; transform: translateY(0) rotateX(0deg); }
+}
+.card-emoji {
+  font-size: 2.2rem;
+  flex-shrink: 0;
+}
+.card-body { flex: 1; min-width: 0; }
+.card-label {
+  font-size: 0.75rem;
+  color: var(--dim);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.card-value {
+  font-size: 1.2rem;
+  font-weight: 900;
+  margin-top: 0.15rem;
+  word-break: break-word;
+}
+.rarity-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.15rem 0.6rem;
+  border-radius: 20px;
+  flex-shrink: 0;
+  font-family: 'Space Mono', monospace;
+}
+.rarity-N { background: #E5E7EB; color: #6B7280; }
+.rarity-R { background: #DBEAFE; color: #2563EB; }
+.rarity-SR { background: #EDE9FE; color: #7C3AED; box-shadow: 0 0 12px rgba(124,58,237,0.3); }
+.rarity-SSR {
+  background: linear-gradient(135deg, #FDE68A, #F59E0B);
+  color: #92400E;
+  box-shadow: 0 0 20px rgba(245,158,11,0.5);
+  animation: shimmer 2s ease-in-out infinite;
+}
+@keyframes shimmer {
+  0%, 100% { box-shadow: 0 0 20px rgba(245,158,11,0.5); }
+  50% { box-shadow: 0 0 35px rgba(245,158,11,0.8); }
+}
+.card.ssr-card {
+  border: 2px solid #F59E0B;
+  box-shadow: 0 4px 25px rgba(245,158,11,0.2);
+}
+.card.sr-card {
+  border: 2px solid #A78BFA;
+}
+
+/* Share section */
+.share-section {
+  max-width: 500px;
+  margin: 1.5rem auto;
+  padding: 0 1rem 2rem;
+  text-align: center;
+}
+.share-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: center;
+  margin-top: 1rem;
+}
+.share-btn {
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 700;
+  border: none;
+  border-radius: 30px;
+  padding: 0.7rem 1.3rem;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  color: white;
+}
+.share-btn:hover { transform: scale(1.05); }
+.share-btn:active { transform: scale(0.95); }
+.share-btn.img-save { background: var(--accent2); box-shadow: 0 4px 15px rgba(78,205,196,0.3); }
+.share-btn.x-share { background: #1DA1F2; box-shadow: 0 4px 15px rgba(29,161,242,0.3); }
+.share-btn.line-share { background: #06C755; box-shadow: 0 4px 15px rgba(6,199,85,0.3); }
+.share-btn.copy-share { background: var(--accent4); box-shadow: 0 4px 15px rgba(167,139,250,0.3); }
+
+/* Share card (for screenshot) */
+#share-card {
+  background: linear-gradient(145deg, #FFFDF7, #FFF5F5);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  max-width: 440px;
+  margin: 0 auto 1rem;
+  box-shadow: 0 4px 30px rgba(0,0,0,0.1);
+}
+#share-card .sc-title {
+  text-align: center;
+  font-size: 1.3rem;
+  font-weight: 900;
+  margin-bottom: 1rem;
+}
+#share-card .sc-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #f0ece4;
+}
+#share-card .sc-row:last-of-type { border-bottom: none; }
+#share-card .sc-emoji { font-size: 1.4rem; }
+#share-card .sc-label { font-size: 0.7rem; color: var(--dim); font-weight: 700; }
+#share-card .sc-val { font-size: 1rem; font-weight: 900; }
+#share-card .sc-badge { margin-left: auto; }
+#share-card .sc-footer {
+  text-align: center;
+  margin-top: 1rem;
+  font-size: 0.75rem;
+  color: var(--dim);
+}
+#share-card .sc-overall {
+  text-align: center;
+  margin-top: 0.8rem;
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  background: var(--text);
+  color: white;
+  padding: 0.8rem 1.5rem;
+  border-radius: 30px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  z-index: 1000;
+  transition: transform 0.3s ease;
+  pointer-events: none;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+/* Footer */
+footer {
+  text-align: center;
+  padding: 2rem 1rem;
+  font-size: 0.75rem;
+  color: var(--dim);
+}
+footer a { color: var(--accent4); text-decoration: none; }
+
+/* Confetti canvas */
+#confetti-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  pointer-events: none;
+}
+
+/* Bounce animation for header on result */
+.bounce { animation: bounce 0.6s ease; }
+@keyframes bounce {
+  0%, 100% { transform: scale(1); }
+  30% { transform: scale(1.15); }
+  60% { transform: scale(0.95); }
+}
+
+@media (max-width: 480px) {
+  header h1 { font-size: 1.7rem; }
+  .pull-btn { font-size: 1.2rem; padding: 1rem 2rem; }
+  .card-value { font-size: 1.05rem; }
+}
+</style>
+</head>
+<body>
+
+<div class="flash-overlay" id="flash"></div>
+<canvas id="confetti-canvas"></canvas>
+
+<header>
+  <h1>🎰 人生ガチャ</h1>
+  <p>リセマラ不可。あなたの人生、一発勝負。</p>
+</header>
+
+<div class="counter" id="counter"></div>
+
+<main id="main">
+  <!-- Pull button or results will be injected here -->
+</main>
+
+<div class="toast" id="toast"></div>
+
+<footer>
+  <p>どんな人生でも最高！ 🎉</p>
+  <p style="margin-top:0.3rem">App #6 / 100 Web Apps Challenge</p>
+</footer>
+
+<script>
+// ============================================================
+// Firebase Configuration
+// ============================================================
+const FIREBASE_CONFIG = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "",
+  databaseURL: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: ""
+};
+const USE_FIREBASE = FIREBASE_CONFIG.apiKey !== "YOUR_API_KEY";
+
+let firebaseDB = null;
+if (USE_FIREBASE) {
+  const fbScript = document.createElement('script');
+  fbScript.src = 'https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js';
+  fbScript.onload = () => {
+    const fbDB = document.createElement('script');
+    fbDB.src = 'https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js';
+    fbDB.onload = () => {
+      firebase.initializeApp(FIREBASE_CONFIG);
+      firebaseDB = firebase.database();
+      loadCounter();
+    };
+    document.head.appendChild(fbDB);
+  };
+  document.head.appendChild(fbScript);
+}
+
+// ============================================================
+// Data Pools
+// ============================================================
+const DATA = {
+  income: {
+    N:   ["200万", "300万", "350万", "400万", "450万", "500万"],
+    R:   ["50万", "150万", "600万", "700万", "800万"],
+    SR:  ["0円（無職）", "1000万", "1500万", "2000万"],
+    SSR: ["マイナス500万（借金）", "1億", "10億", "∞（概念を超越）"]
+  },
+  country: {
+    N:   ["日本", "アメリカ", "中国", "インド", "ブラジル", "インドネシア"],
+    R:   ["フランス", "ドイツ", "オーストラリア", "カナダ", "韓国", "タイ"],
+    SR:  ["アイスランド", "モナコ", "ブータン", "ニュージーランド"],
+    SSR: ["南極", "国際宇宙ステーション", "シーランド公国", "アトランティス"]
+  },
+  job: {
+    N:   ["会社員", "コンビニ店員", "営業", "事務", "配達員", "プログラマー", "教師", "公務員"],
+    R:   ["YouTuber", "パティシエ", "探偵", "声優", "花屋", "DJ", "バリスタ"],
+    SR:  ["宇宙飛行士", "忍者", "ドラゴン調教師", "プロゲーマー", "南極観測隊"],
+    SSR: ["魔王", "タイムトラベラー", "猫カフェの猫", "概念", "ラスボス"]
+  },
+  death: {
+    N:   ["老衰（大往生！）", "食べすぎ", "笑いすぎ", "寝すぎ", "退屈すぎ"],
+    R:   ["Wi-Fi切断ショック", "推しの引退", "確定申告", "アップデート中に再起動"],
+    SR:  ["隕石直撃（レア！）", "異世界転生（おめでとう）", "タイムパラドックス"],
+    SSR: ["不死（死因なし）", "世界の終わりと同時", "次元の狭間に吸い込まれた"]
+  }
+};
+
+const RARITY_WEIGHTS = { N: 80, R: 15, SR: 4, SSR: 1 };
+const RARITY_ORDER = ["N", "R", "SR", "SSR"];
+const STAT_META = [
+  { key: "income",  emoji: "💰", label: "年収" },
+  { key: "country", emoji: "🌍", label: "国" },
+  { key: "job",     emoji: "👷", label: "職業" },
+  { key: "death",   emoji: "💀", label: "死因" }
+];
+
+// ============================================================
+// RNG Helpers
+// ============================================================
+function pickRarity() {
+  const r = Math.random() * 100;
+  let cum = 0;
+  for (const rarity of RARITY_ORDER) {
+    cum += RARITY_WEIGHTS[rarity];
+    if (r < cum) return rarity;
+  }
+  return "N";
+}
+
+function pickFrom(pool, rarity) {
+  const items = pool[rarity];
+  return items[Math.floor(Math.random() * items.length)];
+}
+
+function rollAll() {
+  const results = {};
+  let bestRarity = 0;
+  for (const stat of STAT_META) {
+    const rarity = pickRarity();
+    const value = pickFrom(DATA[stat.key], rarity);
+    results[stat.key] = { value, rarity };
+    bestRarity = Math.max(bestRarity, RARITY_ORDER.indexOf(rarity));
+  }
+  results.overall = RARITY_ORDER[bestRarity];
+  return results;
+}
+
+// ============================================================
+// Counter
+// ============================================================
+const COUNTER_KEY = "gacha_totalPulls";
+
+function getLocalCount() {
+  return parseInt(localStorage.getItem(COUNTER_KEY) || "0", 10);
+}
+
+function incrementCount() {
+  const c = getLocalCount() + 1;
+  localStorage.setItem(COUNTER_KEY, c.toString());
+  if (USE_FIREBASE && firebaseDB) {
+    firebaseDB.ref("gacha/totalPulls").transaction(v => (v || 0) + 1);
+  }
+  return c;
+}
+
+function loadCounter() {
+  if (USE_FIREBASE && firebaseDB) {
+    firebaseDB.ref("gacha/totalPulls").on("value", snap => {
+      const val = snap.val() || 0;
+      renderCounter(val);
+    });
+  } else {
+    renderCounter(getLocalCount());
+  }
+}
+
+function renderCounter(n) {
+  document.getElementById("counter").innerHTML =
+    `<span class="mono">${n.toLocaleString()}</span>人が人生を引き直した（リセマラ不可）`;
+}
+
+// ============================================================
+// Confetti
+// ============================================================
+function fireConfetti() {
+  const canvas = document.getElementById("confetti-canvas");
+  const ctx = canvas.getContext("2d");
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const pieces = [];
+  const colors = ["#FF6B6B","#4ECDC4","#FFE66D","#A78BFA","#FF8E53","#06D6A0"];
+  for (let i = 0; i < 120; i++) {
+    pieces.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * -canvas.height,
+      w: Math.random() * 10 + 5,
+      h: Math.random() * 6 + 3,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      vx: (Math.random() - 0.5) * 4,
+      vy: Math.random() * 4 + 2,
+      rot: Math.random() * 360,
+      vr: (Math.random() - 0.5) * 10
+    });
+  }
+  let frame = 0;
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const p of pieces) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.rot * Math.PI) / 180);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rot += p.vr;
+      p.vy += 0.1;
+    }
+    frame++;
+    if (frame < 180) requestAnimationFrame(draw);
+    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+  draw();
+}
+
+// ============================================================
+// Rendering
+// ============================================================
+function rarityBadgeHTML(rarity) {
+  return `<span class="rarity-badge rarity-${rarity} mono">${rarity}</span>`;
+}
+
+function overallBadgeHTML(rarity) {
+  const labels = { N: "ノーマル人生", R: "レア人生", SR: "超レア人生", SSR: "伝説の人生" };
+  const bgMap = { N: "#E5E7EB", R: "#DBEAFE", SR: "#EDE9FE", SSR: "linear-gradient(135deg,#FDE68A,#F59E0B)" };
+  const colorMap = { N: "#6B7280", R: "#2563EB", SR: "#7C3AED", SSR: "#92400E" };
+  return `<span class="overall-rarity rarity-badge rarity-${rarity}" style="font-size:1.1rem;padding:0.4rem 1.2rem;">${rarity} — ${labels[rarity]}</span>`;
+}
+
+function cardClass(rarity) {
+  if (rarity === "SSR") return "card ssr-card";
+  if (rarity === "SR") return "card sr-card";
+  return "card";
+}
+
+function renderResults(result, animate) {
+  const main = document.getElementById("main");
+  let html = `<div class="results">`;
+  html += `<div class="results-header"><h2 class="${animate ? 'bounce' : ''}">🎊 あなたの人生 🎊</h2>`;
+  html += overallBadgeHTML(result.overall);
+  html += `</div>`;
+
+  for (let i = 0; i < STAT_META.length; i++) {
+    const s = STAT_META[i];
+    const r = result[s.key];
+    const cls = cardClass(r.rarity) + (animate ? '' : ' instant');
+    html += `<div class="${cls}" id="card-${i}" ${animate ? `style="animation-delay:${i * 0.5}s"` : ''}>`;
+    html += `<div class="card-emoji">${s.emoji}</div>`;
+    html += `<div class="card-body"><div class="card-label">${s.label}</div><div class="card-value">${r.value}</div></div>`;
+    html += rarityBadgeHTML(r.rarity);
+    html += `</div>`;
+  }
+  html += `</div>`;
+
+  // Share card (for screenshot)
+  html += `<div style="padding:0 1rem;"><div id="share-card">`;
+  html += `<div class="sc-title">🎰 人生ガチャの結果</div>`;
+  for (const s of STAT_META) {
+    const r = result[s.key];
+    html += `<div class="sc-row"><span class="sc-emoji">${s.emoji}</span><div><div class="sc-label">${s.label}</div><div class="sc-val">${r.value}</div></div><span class="sc-badge">${rarityBadgeHTML(r.rarity)}</span></div>`;
+  }
+  html += `<div class="sc-overall">${overallBadgeHTML(result.overall)}</div>`;
+  html += `<div class="sc-footer">人生ガチャ — リセマラ不可 🎰</div>`;
+  html += `</div></div>`;
+
+  // Share buttons
+  html += `<div class="share-section">`;
+  html += `<p style="font-weight:700;font-size:1rem;">結果をシェアしよう！</p>`;
+  html += `<div class="share-buttons">`;
+  html += `<button class="share-btn img-save" onclick="saveImage()">📸 画像保存</button>`;
+  html += `<button class="share-btn x-share" onclick="shareX()">🐦 X</button>`;
+  html += `<button class="share-btn line-share" onclick="shareLINE()">💬 LINE</button>`;
+  html += `<button class="share-btn copy-share" onclick="copyText()">📋 コピー</button>`;
+  html += `</div></div>`;
+
+  main.innerHTML = html;
+
+  if (animate) {
+    // Reveal cards one by one
+    const cards = main.querySelectorAll('.card');
+    cards.forEach((card, i) => {
+      setTimeout(() => card.classList.add('revealed'), i * 500 + 300);
+    });
+  }
+}
+
+function renderPullButton() {
+  document.getElementById("main").innerHTML = `
+    <div class="pull-section">
+      <button class="pull-btn" id="pull-btn" onclick="doPull()">🎰 人生ガチャを引く</button>
+    </div>
+  `;
+}
+
+// ============================================================
+// Pull Logic
+// ============================================================
+function doPull() {
+  const btn = document.getElementById("pull-btn");
+  if (!btn) return;
+  btn.disabled = true;
+  btn.style.animation = "none";
+  btn.textContent = "✨ ガチャ回転中... ✨";
+
+  // Flash
+  const flash = document.getElementById("flash");
+  setTimeout(() => {
+    flash.classList.add("active");
+    setTimeout(() => flash.classList.remove("active"), 600);
+  }, 400);
+
+  const result = rollAll();
+
+  // Save
+  localStorage.setItem("gacha_pulled", "true");
+  localStorage.setItem("gacha_result", JSON.stringify(result));
+  incrementCount();
+
+  setTimeout(() => {
+    renderResults(result, true);
+    fireConfetti();
+    loadCounter();
+  }, 800);
+}
+
+// ============================================================
+// Share Functions
+// ============================================================
+function getShareText() {
+  const r = JSON.parse(localStorage.getItem("gacha_result"));
+  if (!r) return "";
+  return `人生ガチャの結果 → 💰${r.income.value} 🌍${r.country.value} 👷${r.job.value} 💀${r.death.value}【${r.overall}】リセマラ不可 🎰`;
+}
+
+function saveImage() {
+  const el = document.getElementById("share-card");
+  if (!el) return;
+  html2canvas(el, { backgroundColor: "#FFFDF7", scale: 2 }).then(canvas => {
+    const link = document.createElement("a");
+    link.download = "jinsei-gacha.png";
+    link.href = canvas.toDataURL();
+    link.click();
+    showToast("画像を保存しました！ 📸");
+  });
+}
+
+function shareX() {
+  const text = encodeURIComponent(getShareText());
+  const url = encodeURIComponent(location.href);
+  window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, "_blank");
+}
+
+function shareLINE() {
+  const text = encodeURIComponent(getShareText() + "\n" + location.href);
+  window.open(`https://social-plugins.line.me/lineit/share?url=&text=${text}`, "_blank");
+}
+
+function copyText() {
+  navigator.clipboard.writeText(getShareText() + "\n" + location.href).then(() => {
+    showToast("コピーしました！ 📋");
+  }).catch(() => {
+    showToast("コピーに失敗しました...");
+  });
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2500);
+}
+
+// ============================================================
+// Init
+// ============================================================
+(function init() {
+  const pulled = localStorage.getItem("gacha_pulled") === "true";
+  if (pulled) {
+    try {
+      const result = JSON.parse(localStorage.getItem("gacha_result"));
+      if (result) {
+        renderResults(result, false);
+      } else {
+        renderPullButton();
+      }
+    } catch {
+      renderPullButton();
+    }
+  } else {
+    renderPullButton();
+  }
+
+  if (!USE_FIREBASE) loadCounter();
+})();
+</script>
+
+</body>
+</html>

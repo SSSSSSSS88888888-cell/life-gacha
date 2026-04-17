@@ -1,0 +1,9 @@
+{
+  "name": "life-gacha",
+  "version": "1.0.0",
+  "description": "人生ガチャ - Life Gacha (App #6 of 100 Web Apps Challenge)",
+  "scripts": {
+    "dev": "npx serve public",
+    "start": "npx serve public"
+  }
+}
